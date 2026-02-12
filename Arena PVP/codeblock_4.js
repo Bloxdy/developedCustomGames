@@ -5,31 +5,29 @@
 const floatingItems = new Map()
 
 // weapon shop configuration - each waypoint gets one weapon type
-const weaponTypes = ["Sword", "Bread", "Bow", "Crossbow", "Spear", "Dagger", "Club", "Mace"]
+const weaponTypes = ["Chestplate", "Mace", "Spear", "Club", "Dagger", "Sword", "Crossbow", "Bow", "Bread", "Plum", "Corn", "Pear", "Cherry", "Mango"]
 const material = "Diamond"
 
-// spawn positions for weapon stations - arranged in kinda pillars around the lobby
+// spawn positions for weapon stations
 const waypoints = [
-    [69.5, 19.2, 12.5],
-    [69.5, 19.2, 7.5],
-    [74.5, 19.2, 7.5],
-    [74.5, 19.2, 12.5],
-    [61.5, 19.2, 12.5],
-    [61.5, 19.2, 7.5],
-    [56.5, 19.2, 7.5],
-    [56.5, 19.2, 12.5]
-]
-
-// new fruit waypoints - one fruit per pillar
-const fruitWaypoints = [
-    {pos: [79.5, 19.5, 7.5], item: "Plum", name: "Plum"},
-    {pos: [79.5, 19.5, 12.5], item: "Corn", name: "Corn"},
-    {pos: [84.5, 19.5, 12.5], item: "Pear", name: "Pear"},
-    {pos: [84.5, 19.5, 7.5], item: "Cherry", name: "Cherry"}
+    [96.5, 85.2, 48.5],  // Armour
+    [96.5, 85.2, 44.5],  // Mace
+    [96.5, 85.2, 40.5],  // Spear
+    [96.5, 85.2, 36.5],  // Club
+    [96.5, 85.2, 32.5],  // Dagger
+    [96.5, 85.2, 28.5],  // Sword
+    [92.5, 85.2, 28.5],  // Crossbow
+    [88.5, 85.2, 28.5],  // Bow
+    [96.5, 85.2, 66.5],  // Bread
+    [96.5, 85.2, 70.5],  // Plum
+    [96.5, 85.2, 74.5],  // Corn
+    [96.5, 85.2, 78.5],  // Pear
+    [96.5, 85.2, 82.5],  // Cherry
+    [96.5, 85.2, 86.5]   // Mango 
 ]
 
 // all items waypoint - cycles through all items for display
-const allItemsWaypoint = [65.5, 19.2, 9.5]
+const allItemsWaypoint = [100.5, 85.2, 57.5]
 const allItemsList = [
     "Diamond Sword", "Diamond Bow", "Diamond Crossbow", "Diamond Spear",
     "Diamond Dagger", "Diamond Club", "Diamond Mace", "Bread",
@@ -37,17 +35,18 @@ const allItemsList = [
 ]
 let currentAllItemsIndex = 0
 
-const armorWaypoint = [65.5, 19.2, 2.5]
-
 let currentIndex = 0
+let spawningComplete = false // guard to prevent double spawning
 
 // spawns weapon stations one by one at each waypoint
 const spawnNext = () => {
     if (currentIndex < waypoints.length) {
         const [x, y, z] = waypoints[currentIndex]
         const weaponType = weaponTypes[currentIndex]
-        const weaponName = weaponType === "Bread" ? "Bread" : `${material} ${weaponType}`
-        const displayName = weaponType
+        const isArmor = weaponType === "Chestplate"
+        const isFood = ["Bread", "Plum", "Corn", "Pear", "Cherry", "Mango"].includes(weaponType)
+        const weaponName = isFood ? weaponType : `${material} ${weaponType}`
+        const displayName = isArmor ? "Armour" : weaponType
         
         // load chunk before spawning to prevent any bugs (just incase)
         api.getBlock(Math.floor(x), Math.floor(y), Math.floor(z))
@@ -55,7 +54,7 @@ const spawnNext = () => {
             // spawn the floating item - players cant pick it up like norm
             const itemId = api.createItemDrop(x, y, z, weaponName, 1, false, {})
             if (itemId) {
-                floatingItems.set(itemId, { x, y, z, weaponType, isArmor: false })
+                floatingItems.set(itemId, { x, y, z, weaponType, isArmor })
                 // disable pickup for all players - they interact with it differently
                 for (const pid of api.getPlayerIds()) {
                     api.setCantPickUpItem(pid, itemId)
@@ -63,7 +62,7 @@ const spawnNext = () => {
             }
             
             // spawn invisible mob as a label holder - scaled down so only nametag shows (creds to aura on youtube for this hack)
-            const mobId = api.attemptSpawnMob("Wildcat", x, 15, z, {name: "s"})
+            const mobId = api.attemptSpawnMob("Wildcat", x, y - 4.2, z, {name: "s"})
             if (mobId) {
                 api.scalePlayerMeshNodes(mobId, {"TorsoNode": [0, 4, 0]}) 
                 api.setTargetedPlayerSettingForEveryone(mobId, "nameTagInfo", {backgroundColor: "rgba(0,0,0,0)", content: [{str: displayName, style: {fontSize: "60px", color: "#FFFFFF"}}]}, true)
@@ -71,49 +70,10 @@ const spawnNext = () => {
                 api.setMobSetting(mobId, "idleSound", null) // silent
             }
             
-            // recursively spawn next station or move to fruits if done
+            // recursively spawn next station
             currentIndex++
             if (currentIndex < waypoints.length) {
                 setTickTimeout(spawnNext, 1)
-            } else {
-                setTickTimeout(spawnFruits, 1)
-            }
-        }, 1)
-    }
-}
-
-// spawns fruit waypoints - one fruit per pillar with nametag
-let fruitIndex = 0
-const spawnFruits = () => {
-    if (fruitIndex < fruitWaypoints.length) {
-        const {pos, item, name} = fruitWaypoints[fruitIndex]
-        const [x, y, z] = pos
-        
-        api.getBlock(Math.floor(x), Math.floor(y), Math.floor(z))
-        setTickTimeout(() => {
-            // spawn the fruit item
-            const itemId = api.createItemDrop(x, y, z, item, 1, false, {})
-            if (itemId) {
-                floatingItems.set(itemId, { x, y, z, weaponType: item, isArmor: false })
-                for (const pid of api.getPlayerIds()) {
-                    api.setCantPickUpItem(pid, itemId)
-                }
-            }
-            
-            // spawn nametag mob - using same y as item spawn for proper alignment
-            const mobId = api.attemptSpawnMob("Wildcat", x, y - 4.5, z, {name: "s"})
-            if (mobId) {
-                api.scalePlayerMeshNodes(mobId, {"TorsoNode": [0, 4, 0]}) 
-                api.setTargetedPlayerSettingForEveryone(mobId, "nameTagInfo", {backgroundColor: "rgba(0,0,0,0)", content: [{str: name, style: {fontSize: "60px", color: "#FFFFFF"}}]}, true)
-                api.setMobSetting(mobId, "walkingSpeedMultiplier", 0)
-                api.setMobSetting(mobId, "idleSound", null)
-            }
-            
-            fruitIndex++
-            if (fruitIndex < fruitWaypoints.length) {
-                setTickTimeout(spawnFruits, 1)
-            } else {
-                setTickTimeout(spawnAllItems, 1)
             }
         }, 1)
     }
@@ -135,50 +95,46 @@ const spawnAllItems = () => {
             }
         }
         
-        // spawn nametag mob at y=15 like the weapons
-        const mobId = api.attemptSpawnMob("Wildcat", x, 15, z, {name: "s"})
-        if (mobId) {
-            api.scalePlayerMeshNodes(mobId, {"TorsoNode": [0, 4, 0]}) 
-            api.setTargetedPlayerSettingForEveryone(mobId, "nameTagInfo", {backgroundColor: "rgba(0,0,0,0)", content: [{str: "Equip Everything", style: {fontSize: "60px", color: "#FFFFFF"}}]}, true)
-            api.setMobSetting(mobId, "walkingSpeedMultiplier", 0)
-            api.setMobSetting(mobId, "idleSound", null)
-        }
-        
-        setTickTimeout(spawnArmor, 1)
-    }, 1)
-}
-
-// spawns the armor thingy
-const spawnArmor = () => {
-    const [x, y, z] = armorWaypoint
-    const armorName = `${material} Chestplate`
-    
-    api.getBlock(Math.floor(x), Math.floor(y), Math.floor(z))
-    setTickTimeout(() => {
-        const itemId = api.createItemDrop(x, y, z, armorName, 1, false, {})
-        if (itemId) {
-            floatingItems.set(itemId, { x, y, z, weaponType: "Chestplate", isArmor: true })
-            for (const pid of api.getPlayerIds()) {
-                api.setCantPickUpItem(pid, itemId)
+        // spawn nametag mob below the item - using fixed offset
+        const mobY = y - 4.2
+        api.getBlock(Math.floor(x), Math.floor(mobY), Math.floor(z)) // preload chunk for mob
+        setTickTimeout(() => {
+            const mobId = api.attemptSpawnMob("Wildcat", x, mobY, z, {name: "s"})
+            if (mobId) {
+                api.scalePlayerMeshNodes(mobId, {"TorsoNode": [0, 4, 0]}) 
+                api.setTargetedPlayerSettingForEveryone(mobId, "nameTagInfo", {
+                    backgroundColor: "rgba(0, 0, 0, 0.85)", 
+                    content: [
+                        {str: "Equip Everything" , style: {fontSize: "80px", color: "#00FFFF", fontWeight: "bold"}}
+                    ]
+                }, true)
+                api.setMobSetting(mobId, "walkingSpeedMultiplier", 0)
+                api.setMobSetting(mobId, "idleSound", null)
             }
-        }
+        }, 2)
         
-        // spawn label mob slightly offset from the item
-        const mobId = api.attemptSpawnMob("Wildcat", x, 15, z + 1, {name: "s"})
-        if (mobId) {
-            api.scalePlayerMeshNodes(mobId, {"TorsoNode": [0, 4.5, 0]})
-            api.setTargetedPlayerSettingForEveryone(mobId, "nameTagInfo", {backgroundColor: "rgba(0,0,0,0)", content: [{str: "Armour", style: {fontSize: "60px", color: "#FFFFFF"}}]}, true)
-            api.setMobSetting(mobId, "walkingSpeedMultiplier", 0)
-            api.setMobSetting(mobId, "idleSound", null)
-        }
+        // spawn weapons after all items
+        setTickTimeout(spawnNext, 3)
     }, 1)
 }
 
-// kick off the spawn sequence
-spawnNext()
+// kick off the spawn sequence 
+// guard to prevent double execution
+if (!spawningComplete) {
+    spawningComplete = true
+    spawnAllItems()
+}
 
-// cycle through all items at the "Equip Everything" waypoint every 2 seconds
-setTickInterval(() => {
+// flag to ensure intervals only run once
+let intervalsInitialized = false
+
+// initialize intervals after spawn completes
+setTickTimeout(() => {
+    if (intervalsInitialized) return
+    intervalsInitialized = true
+    
+    // cycle through all items at the "Equip Everything" waypoint every 2 seconds
+    setTickInterval(() => {
     currentAllItemsIndex = (currentAllItemsIndex + 1) % allItemsList.length
     
     // find and replace the all items station with next item
@@ -202,11 +158,11 @@ setTickInterval(() => {
             break
         }
     }
-}, 40)
+    }, 40)
 
-// respawn ALL floating items every 3 seconds to prevent despawning glitches
-// EXCEPT the "Equip Everything" item which is handled by the cycling interval
-setTickInterval(() => {
+    // respawn ALL floating items every 3 seconds to prevent despawning glitches
+    // EXCEPT the "Equip Everything" item which is handled by the cycling interval
+    setTickInterval(() => {
     const itemsArray = Array.from(floatingItems.entries())
     
     // stagger the respawns slightly to avoid lag spike
@@ -224,10 +180,11 @@ setTickInterval(() => {
             
             // respawn the item
             let itemName
-            if (data.weaponType === "Bread") {
-                itemName = "Bread"
-            } else if (["Plum", "Corn", "Pear", "Cherry"].includes(data.weaponType)) {
+            const isFood = ["Bread", "Plum", "Corn", "Pear", "Cherry", "Mango"].includes(data.weaponType)
+            if (isFood) {
                 itemName = data.weaponType
+            } else if (data.weaponType === "Chestplate") {
+                itemName = `${material} Chestplate`
             } else {
                 itemName = `${material} ${data.weaponType}`
             }
@@ -241,7 +198,8 @@ setTickInterval(() => {
             }
         }, index * 2)
     })
-}, 60) // 60 ticks = 3 seconds
+    }, 60) // 60 ticks = 3 seconds
+}, 100) // wait 5 seconds before starting intervals
 
 // handle new players joining - prevent them from picking up display items
 handlePlayerJoinItems = (pId) => {
@@ -257,10 +215,6 @@ tickCodeBlock4 = () => {
     // force all floating items to stay at their spawn height with upward velocity
     for (const [itemId, data] of floatingItems) {
         if (api.checkValid(itemId)) {
-            const pos = api.getPosition(itemId)
-            if (pos[1] < data.y) {
-                api.setPosition(itemId, data.x, data.y, data.z)
-            }
             api.setVelocity(itemId, 0, 1, 0)
         }
     }

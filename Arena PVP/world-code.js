@@ -36,27 +36,28 @@ window.getBloxdhubSidebarLink = getBloxdhubSidebarLink;
 // handles player joining - loads codeblocks on first join and sets spawn position
 onPlayerJoin=(pId)=>{
 api.setClientOption(pId,"canSeeNametagsThroughWalls",false)
-api.setPosition(pId, 65.5, 17, 5.5) // spawn in lobby
-api.setCameraDirection(pId, [0, 0, 1]) // face player south
+api.setClientOption(pId,"secsToRespawn",0) // instant respawn - no cooldown
+api.setPosition(pId, 92.5, 83, 57.5) // spawn in lobby
+api.setCameraDirection(pId, [1, 0, 0]) // face player east
 api.setItemSlot(pId, 45, "Arrow", 999) // infinite arrows for bows
 if(!gameState.initialized){
 // first player - load all codeblocks from command blocks
 gameState.initialized=true
-api.getBlock(63,10,17) // preload chunk
+api.getBlock(89,79,56) // preload chunk
 setTickTimeout(()=>{
-exe(63,10,17) // codeblock 1 - zone system and player logic
+exe(89,79,56) // codeblock 1 - zone system and player logic
 },5)
-api.getBlock(63,10,16)
+api.getBlock(90,79,56)
 setTickTimeout(()=>{
-exe(63,10,16) // codeblock 2 - practice dummies
+exe(90,79,56) // codeblock 2 - practice dummies
 },5)
-api.getBlock(63,10,15)
+api.getBlock(91,79,56)
 setTickTimeout(()=>{
-exe(63,10,15) // codeblock 3 - kill tracking and ui
+exe(91,79,56) // codeblock 3 - kill tracking and ui
 },5)
-api.getBlock(63,10,14)
+api.getBlock(92,79,56)
 setTickTimeout(()=>{
-exe(63,10,14) // codeblock 4 - all floating items
+exe(92,79,56) // codeblock 4 - all floating items
 },5)
 // initialize ui after codeblocks are loaded
 setTickTimeout(()=>{
@@ -85,25 +86,28 @@ onRespawnRequest=(pId)=>{
 if(typeof handleRespawn==="function"){
 handleRespawn(pId)
 }
-api.setCameraDirection(pId, [0, 0, 1])
-return [65.5, 17, 5.5]
+api.setCameraDirection(pId, [1, 0, 0])
+return [92.5, 83, 57.5]
 }
 
 // main tick loop - runs all codeblock tick functions
 tick=()=>{
-processTickTimers()
-if(typeof tickCodeBlock1==="function"){
-tickCodeBlock1() // zone system and player blocks
-}
-if(typeof tickCodeBlock2==="function"){
-tickCodeBlock2() // practice dummies
-}
-if(typeof tickCodeBlock3==="function"){
-tickCodeBlock3() // ui updates
-}
-if(typeof tickCodeBlock4==="function"){
-tickCodeBlock4() // floating items
-}
+    processTickTimers()
+    // only run codeblock ticks if game is initialized
+    if(!gameState.initialized) return
+    
+    if(typeof tickCodeBlock1==="function"){
+        tickCodeBlock1() // zone system and player blocks
+    }
+    if(typeof tickCodeBlock2==="function"){
+        tickCodeBlock2() // practice dummies
+    }
+    if(typeof tickCodeBlock3==="function"){
+        tickCodeBlock3() // ui updates
+    }
+    if(typeof tickCodeBlock4==="function"){
+        tickCodeBlock4() // floating items
+    }
 }
 
 // handles kill events - updates kill tracking
@@ -143,6 +147,16 @@ handleDummyDamage(playerId,mobId)
 }
 }
 
+// handles player damaging another player - shows damage numbers
+onPlayerDamagingOtherPlayer=(attackerId,victimId,damage)=>{
+// show damage number to the attacker
+if(api.checkValid(attackerId)){
+api.sendFlyingMiddleMessage(attackerId,[
+{str:`-${Math.round(damage)}`,style:{color:"#FF0000",fontSize:"2rem",fontWeight:"bold"}}
+],100)
+}
+}
+
 // auto-despawn dropped items to prevent clutter
 onPlayerDropItem=(playerId,x,y,z,itemName,itemAmount,fromIdx)=>{
 // allow dropping but despawn the item immediately
@@ -157,23 +171,9 @@ return "preventChange"
 }
 
 // prevent natural mob spawning - but allow our custom wildcat labels and draugr huntress dummies
+// using a whitelist approach for performance
+const allowedMobTypes = new Set(["Wildcat", "Draugr Huntress"])
 onWorldAttemptSpawnMob=(mobType)=>{
-// allow wildcats (used for floating item labels in codeblock 4)
-if(mobType==="Wildcat"){
-return
-}
-// allow draugr huntress (used for practice dummies in codeblock 2)
-if(mobType==="Draugr Huntress"){
-return
-}
-// block everything else (like the things that go moo?)
-return "preventSpawn"
-}
-
-// despawn any mobs that spawn naturally (backup in case onWorldAttemptSpawnMob fails)
-onWorldSpawnMob=(mobId,mobType)=>{
-if(mobType!=="Wildcat"&&mobType!=="Draugr Huntress"){
-// despawn immediately without using setTickTimeout to avoid timer spam
-api.despawnMob(mobId)
-}
+    if(allowedMobTypes.has(mobType)) return
+    return "preventSpawn"
 }

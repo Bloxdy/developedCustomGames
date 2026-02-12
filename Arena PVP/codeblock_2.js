@@ -9,19 +9,19 @@ let lastAttacker = {} // tracks who last hit each dummy
 const dummyConfigs = [
     {
         name: "Practice Target 1",
-        pos: [50.5, 17, 7.5],
+        pos: [36.5, 83, 57.5],
         color: "Lime",
         texture: "lime_concrete"
     },
     {
         name: "Practice Target 2",
-        pos: [50.5, 17, 9.5],
+        pos: [36.5, 83, 60.5],
         color: "Yellow",
         texture: "yellow_concrete"
     },
     {
         name: "Practice Target 3",
-        pos: [50.5, 17, 11.5],
+        pos: [36.5, 83, 54.5],
         color: "Light Blue",
         texture: "light_blue_concrete"
     }
