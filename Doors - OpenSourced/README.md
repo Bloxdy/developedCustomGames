@@ -648,4 +648,4 @@ if u jus want the important files first
 
 [Doors/The Rooms/8 Skinny-room.js](./Doors/The%20Rooms/8%20Skinny-room.js) is a narrow layout room used to break up pacing between wider spaces.
 
-a ton of stuff i left out in these docs (but ull find it in the open sourced code) but ill add it sometime later down te path (maybe how the combo system actually works, the void and other stuff.)
+a ton of stuff i left out in these docs (but ull find it in the open sourced code) but ill add it sometime later down the path (maybe how the combo system actually works, the void and other stuff.)
